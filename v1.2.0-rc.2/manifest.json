@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0-rc.1",
-  "revision": "0a02a8eae795a28e6f2610df47c7d6baa835713b4da13ca250eba11527decdcf",
+  "version": "1.2.0-rc.2",
+  "revision": "e5fdfc3303abf093c9a69aaed1dff0c455de936b11b3c38fed4f62c050420c9a",
   "widget": "./widget.291e6e151412e160.js",
   "page": "./page.77f3075793777580.js",
   "classic": "./classic.9d1e07b9692db755.js",
