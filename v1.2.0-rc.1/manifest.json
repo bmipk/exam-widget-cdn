@@ -1,0 +1,89 @@
+{
+  "version": "1.2.0-rc.1",
+  "revision": "0a02a8eae795a28e6f2610df47c7d6baa835713b4da13ca250eba11527decdcf",
+  "widget": "./widget.291e6e151412e160.js",
+  "page": "./page.77f3075793777580.js",
+  "classic": "./classic.9d1e07b9692db755.js",
+  "assets": [
+    {
+      "file": "./core.663ef46800fb05f1.js",
+      "bytes": 9350,
+      "gzip": 3003
+    },
+    {
+      "file": "./platform.7164f9a79472b556.js",
+      "bytes": 1796,
+      "gzip": 766
+    },
+    {
+      "file": "./http.a066eab4d7a755e5.js",
+      "bytes": 6837,
+      "gzip": 2562
+    },
+    {
+      "file": "./video.ed3db595abe48e39.js",
+      "bytes": 6102,
+      "gzip": 2214
+    },
+    {
+      "file": "./video-queue.d7e8f91c8307cacc.js",
+      "bytes": 11500,
+      "gzip": 3737
+    },
+    {
+      "file": "./video-store.3ee314a6d93ee853.js",
+      "bytes": 8597,
+      "gzip": 2879
+    },
+    {
+      "file": "./tab-capture.ec97145dc26a86a8.js",
+      "bytes": 2713,
+      "gzip": 1065
+    },
+    {
+      "file": "./video-composite.43f7b8975e47d375.js",
+      "bytes": 6553,
+      "gzip": 2336
+    },
+    {
+      "file": "./presence.c7d52951958ed5b6.js",
+      "bytes": 5175,
+      "gzip": 1708
+    },
+    {
+      "file": "./controller.31179e3d339230a7.js",
+      "bytes": 38504,
+      "gzip": 10103
+    },
+    {
+      "file": "./style.cddad8acf7a15c3c.js",
+      "bytes": 8029,
+      "gzip": 2465
+    },
+    {
+      "file": "./view.61bc0f8cc046d693.js",
+      "bytes": 31801,
+      "gzip": 8898
+    },
+    {
+      "file": "./widget.291e6e151412e160.js",
+      "bytes": 3683,
+      "gzip": 1487
+    },
+    {
+      "file": "./launch.730a239567e536af.js",
+      "bytes": 2026,
+      "gzip": 1023
+    },
+    {
+      "file": "./page.77f3075793777580.js",
+      "bytes": 71,
+      "gzip": 82
+    },
+    {
+      "file": "./classic.9d1e07b9692db755.js",
+      "bytes": 143366,
+      "gzip": 38671
+    }
+  ]
+}

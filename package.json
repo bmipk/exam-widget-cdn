@@ -1,0 +1,17 @@
+{
+  "name": "@bmipk/exam-widget",
+  "version": "1.2.0-rc.1",
+  "private": true,
+  "type": "module",
+  "main": "./v1.2.0-rc.1/widget.291e6e151412e160.js",
+  "exports": {
+    ".": "./v1.2.0-rc.1/widget.291e6e151412e160.js"
+  },
+  "files": [
+    "v1.2.0-rc.1/"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bmipk/exam-widget-cdn.git"
+  }
+}
