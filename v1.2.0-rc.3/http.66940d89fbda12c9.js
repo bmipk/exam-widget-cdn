@@ -84,6 +84,9 @@ export function createApi({baseUrl, token, signal, onTime, onRetry, fetchImpl,
       throw new TypeError('Некорректный маршрут API')
     }
     const command = body === undefined ? undefined : JSON.stringify(body)
+    // Keep a single retry lane and never accept arbitrary query strings.
+    const include = options.includeCurrent === true && method === 'POST' && path === '/start' && body === undefined
+    const url = endpoint + path + (include ? '?include=current' : '')
     const launch = path === '/launch'
     const headers = {Accept: 'application/json'}
     if (token && !launch) headers.Authorization = `Bearer ${token}`
@@ -111,7 +114,7 @@ export function createApi({baseUrl, token, signal, onTime, onRetry, fetchImpl,
         if (options.beforeSend) options.beforeSend()
         let response
         try {
-          response = await send(fetchImpl, endpoint + path, {
+          response = await send(fetchImpl, url, {
             method, headers, body: command, signal: operationSignal, credentials: 'omit',
             cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer'
           })

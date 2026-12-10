@@ -1,5 +1,5 @@
 import { AnswerJournal, ServerClock, questionPath, rejectedCommand } from './core.663ef46800fb05f1.js';
-import { ApiError, createApi } from './http.a066eab4d7a755e5.js';
+import { ApiError, createApi } from './http.66940d89fbda12c9.js';
 import { createVideoQueue } from './video-queue.d7e8f91c8307cacc.js';
 import { createVideoStore } from './video-store.3ee314a6d93ee853.js';
 import { createVideoRecorder } from './video.ed3db595abe48e39.js';
@@ -10,6 +10,33 @@ import { checkAbort, createLifetime, listen, randomUUID, runtime } from './platf
 
 const allowedScore = ['grade', 'correct', 'incorrect', 'unanswered', 'total'];
 const saveWarning = 'Сервер не подтвердил сохранение ответа. Обновите состояние, чтобы повторить отправку.';
+
+// Only the winning start can provide this snapshot. Never hydrate the journal
+// from a partial response, a saved answer or a different position.
+function initialQuestion(start, count) {
+  const x = start.current;
+  if (!x || x.done !== false || x.position !== 1 || !Number.isInteger(count) || count < 1 || x.total !== count ||
+      x.server_time !== start.server_time || x.deadline !== start.deadline || x.effective_deadline !== start.effective_deadline ||
+      !(Date.parse(start.started_at) <= Date.parse(start.server_time) &&
+        Date.parse(start.server_time) < Date.parse(start.effective_deadline))) return null;
+  const q = x.question;
+  const validID = id => typeof id === 'string' && /^[a-zA-Z0-9._:-]{1,64}$/.test(id);
+  if (!q || !validID(q.id) || q.position !== 1 || typeof q.text !== 'string' ||
+      q.answer !== undefined || q.client_seq !== undefined || q.correct_answer !== undefined) return null;
+  const seen = new Set([q.id]);
+  function choices(list) {
+    return Array.isArray(list) && list.length >= 2 && list.length <= 20 && list.every(item => {
+      if (!item || !validID(item.id) || seen.has(item.id) || item.correct !== undefined ||
+          !(typeof item.text === 'string' || typeof item.image === 'string')) return false;
+      seen.add(item.id);
+      return true;
+    });
+  }
+  const valid = q.type === 'MT'
+    ? choices(q.left) && choices(q.right) && q.left.length === q.right.length
+    : ['SC', 'MC', 'SO'].includes(q.type) && choices(q.options);
+  return valid ? x : null;
+}
 
 export function projectResult(policy, value) {
   if (!['grade', 'full'].includes(policy)) return { available: false };
@@ -360,7 +387,7 @@ export class Controller {
     this.notify();
   }
 
-  async beginAttempt(state) {
+  async beginAttempt(state, initial) {
     if (this.model.settings.video_fixation) {
       if (!this.videoEnabled) return;
       this.startedAt = state.started_at;
@@ -379,7 +406,7 @@ export class Controller {
       this.record();
       if (!this.videoReady) return;
     }
-    await this.loadQuestions();
+    await this.loadQuestions(initial);
   }
 
   videoStore() {
@@ -499,13 +526,18 @@ export class Controller {
   start() {
     if (!this.session || !['ready', 'waiting'].includes(this.model.phase) || !this.cameraReady) return;
     return this.command(async () => {
-      const result = await this.request('POST', '/start', undefined, { beforeSend: () => {
+      const channel = this.network, session = this.session;
+      const includeCurrent = this.forward && this.model.settings.video_fixation === false && !this.tabMode;
+      const result = await this.request('POST', '/start', undefined, { includeCurrent, beforeSend: () => {
         if (!this.cameraReady) throw new DOMException('Камера недоступна', 'AbortError');
       } });
+      if (channel !== this.network || channel.signal.aborted || session !== this.session ||
+          !['ready', 'waiting'].includes(this.model.phase)) return;
       this.model.phase = 'in_progress';
       this.model.deadline = result.effective_deadline;
       this.state.started_at = result.started_at;
-      await this.beginAttempt(result);
+      if (includeCurrent && this.remaining() <= 0) return this.expire();
+      await this.beginAttempt(result, includeCurrent && initialQuestion(result, this.model.settings.question_count));
     });
   }
 
@@ -547,8 +579,8 @@ export class Controller {
     return !this.model.offline && !this.model.reconnecting;
   }
 
-  async loadQuestions() {
-    const result = await this.request('GET', this.forward ? '/questions/current' : '/questions');
+  async loadQuestions(initial) {
+    const result = initial || await this.request('GET', this.forward ? '/questions/current' : '/questions');
     this.applyQuestions(result);
     this.presence.start();
     this.scheduleDeadline();

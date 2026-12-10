@@ -1,4 +1,4 @@
-# Exam Widget · 1.2.0-rc.2
+# Exam Widget · 1.2.0-rc.3
 
 Готовая браузерная сборка для пробной интеграции. Выберите один способ подключения.
 
@@ -26,7 +26,7 @@ const exam = await window.ExamWidget.mount(host, {
 ## npm из GitHub
 
 ```sh
-npm install "git+https://github.com/bmipk/exam-widget-cdn.git#v1.2.0-rc.2"
+npm install "git+https://github.com/bmipk/exam-widget-cdn.git#v1.2.0-rc.3"
 ```
 
 В модуле своего приложения со сборщиком используйте `import { ExamWidget } from '@bmipk/exam-widget';`. Сохраните package-lock.json и используйте npm ci в CI. Пакет распространяется через GitHub.
@@ -36,7 +36,7 @@ npm install "git+https://github.com/bmipk/exam-widget-cdn.git#v1.2.0-rc.2"
 В модуле страницы используйте следующий импорт.
 
 ```js
-import { ExamWidget } from 'https://cdn.jsdelivr.net/gh/bmipk/exam-widget-cdn@v1.2.0-rc.2/v1.2.0-rc.2/widget.291e6e151412e160.js';
+import { ExamWidget } from 'https://cdn.jsdelivr.net/gh/bmipk/exam-widget-cdn@v1.2.0-rc.3/v1.2.0-rc.3/widget.6b3df58b14bb74f2.js';
 ```
 
 ## Запуск при прямом импорте без загрузчика

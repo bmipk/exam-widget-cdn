@@ -1,4 +1,4 @@
-import { Controller } from './controller.31179e3d339230a7.js';
+import { Controller } from './controller.9f73bdeeef552fa9.js';
 import { View } from './view.61bc0f8cc046d693.js';
 
 const mounted = new WeakMap();
