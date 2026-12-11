@@ -1,5 +1,5 @@
-import { Controller } from './controller.9f73bdeeef552fa9.js';
-import { View } from './view.61bc0f8cc046d693.js';
+import { Controller } from './controller.1eceb48210eaea00.js';
+import { View } from './view.b7792d6961efb1d7.js';
 
 const mounted = new WeakMap();
 
@@ -51,8 +51,9 @@ function mountFrame(host, show) {
 }
 
 export const ExamWidget = Object.freeze({
-  mount(host, { token, apiBase = location.origin, expectedAttemptId, videoEnabled = false } = {}) {
+  mount(host, { token, apiBase = location.origin, expectedAttemptId, videoEnabled = false, autoStart } = {}) {
     if (!(host instanceof HTMLElement) || typeof token !== 'string' || !token) throw new TypeError('Для запуска нужны элемент и токен участника.');
+    if (autoStart !== undefined && typeof autoStart !== 'boolean') throw new TypeError('Параметр autoStart должен быть логическим значением');
     const previous = mounted.get(host);
     if (previous) previous.unmount();
     let view, controller, remove;
@@ -71,7 +72,8 @@ export const ExamWidget = Object.freeze({
     try {
       let storage;
       try { storage = window.localStorage; } catch (error) { storage = null; }
-      controller = new Controller({ token, apiBase, expectedAttemptId, videoEnabled, storage, render: () => { if (view) view.draw(controller); } });
+      controller = new Controller({ document: host.ownerDocument, token, apiBase, expectedAttemptId, videoEnabled, autoStart, storage,
+        render: () => { if (view) view.draw(controller); } });
       token = null;
       const show = root => {
         if (view) view.destroy();

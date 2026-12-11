@@ -41,13 +41,16 @@
 
   async function mount(host, options = {}) {
     const { token, expectedAttemptId, apiBase = location.origin, channel = 'stable',
-      version: requested, videoEnabled = false } = options;
+      version: requested, videoEnabled = false, autoStart } = options;
     if (!(host instanceof HTMLElement) || typeof token !== 'string' || !token ||
         typeof expectedAttemptId !== 'string' ||
         !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(expectedAttemptId)) {
       throw new TypeError('Для запуска нужны элемент, токен и UUID попытки');
     }
     if (!['stable', 'preview'].includes(channel)) throw new TypeError('Неизвестный канал виджета');
+    if (autoStart !== undefined && typeof autoStart !== 'boolean') {
+      throw new TypeError('Параметр autoStart должен быть логическим значением');
+    }
     if (requested !== undefined) validate(requested, channel);
     const api = new URL(apiBase);
     if ((api.protocol !== 'https:' && !(api.protocol === 'http:' &&
@@ -78,7 +81,9 @@
       let instance;
       try {
         state.active?.unmount();
-        instance = widget.mount(host, { token, expectedAttemptId, apiBase: api.origin, videoEnabled });
+        const mountOptions = { token, expectedAttemptId, apiBase: api.origin, videoEnabled };
+        if (autoStart !== undefined) mountOptions.autoStart = autoStart;
+        instance = widget.mount(host, mountOptions);
       } catch (error) {
         if (pinned === null) localStorage.removeItem(key);
         throw error;

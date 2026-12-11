@@ -1,9 +1,9 @@
 {
-  "version": "1.2.0-rc.3",
-  "revision": "a000fa1da10b2ab07f60e4e4c1cdb735b8b43b58934a2526ab19244c52d76979",
-  "widget": "./widget.6b3df58b14bb74f2.js",
-  "page": "./page.8aa9856af4d38754.js",
-  "classic": "./classic.b05652b820e5f65d.js",
+  "version": "1.2.0-rc.4",
+  "revision": "3cfee74bb0578abb79a03d68f5d1f22cc41c210e2ad108655dd8cd1843c23896",
+  "widget": "./widget.787ddc7250ae317e.js",
+  "page": "./page.109e6d188e2d707d.js",
+  "classic": "./classic.af2647288e5fc715.js",
   "assets": [
     {
       "file": "./core.663ef46800fb05f1.js",
@@ -16,9 +16,9 @@
       "gzip": 766
     },
     {
-      "file": "./http.66940d89fbda12c9.js",
-      "bytes": 7085,
-      "gzip": 2651
+      "file": "./http.c723a44c57211dec.js",
+      "bytes": 7495,
+      "gzip": 2788
     },
     {
       "file": "./video.ed3db595abe48e39.js",
@@ -51,9 +51,9 @@
       "gzip": 1708
     },
     {
-      "file": "./controller.9f73bdeeef552fa9.js",
-      "bytes": 40555,
-      "gzip": 10731
+      "file": "./controller.1eceb48210eaea00.js",
+      "bytes": 42284,
+      "gzip": 11111
     },
     {
       "file": "./style.cddad8acf7a15c3c.js",
@@ -61,29 +61,29 @@
       "gzip": 2465
     },
     {
-      "file": "./view.61bc0f8cc046d693.js",
-      "bytes": 31801,
-      "gzip": 8898
+      "file": "./view.b7792d6961efb1d7.js",
+      "bytes": 32038,
+      "gzip": 8956
     },
     {
-      "file": "./widget.6b3df58b14bb74f2.js",
-      "bytes": 3683,
-      "gzip": 1485
+      "file": "./widget.787ddc7250ae317e.js",
+      "bytes": 3923,
+      "gzip": 1601
     },
     {
-      "file": "./launch.69fd25eed95732ad.js",
+      "file": "./launch.ca720746a97f4aa1.js",
       "bytes": 2026,
-      "gzip": 1026
+      "gzip": 1023
     },
     {
-      "file": "./page.8aa9856af4d38754.js",
+      "file": "./page.109e6d188e2d707d.js",
       "bytes": 71,
       "gzip": 82
     },
     {
-      "file": "./classic.b05652b820e5f65d.js",
-      "bytes": 145665,
-      "gzip": 39354
+      "file": "./classic.af2647288e5fc715.js",
+      "bytes": 148281,
+      "gzip": 40001
     }
   ]
 }

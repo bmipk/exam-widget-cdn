@@ -454,6 +454,19 @@ function createApi({baseUrl, token, signal, onTime, onRetry, fetchImpl,
 
   return {
     request,
+    preconnect(doc) {
+      if (!doc || origin.protocol !== 'https:') return
+      try {
+        const link = doc.createElement('link')
+        link.rel = 'preconnect'
+        link.crossOrigin = 'anonymous'
+        link.href = origin.origin
+        doc.head.appendChild(link)
+        return link
+      } catch (_) {
+        // A host can restrict DOM changes. Normal fetch still owns the start.
+      }
+    },
     setToken(value) { if (token !== value) credentialsVersion++; token = value },
     setSession(value) { if (session !== value) credentialsVersion++; session = value }
   }
@@ -1624,9 +1637,9 @@ function projectResult(policy, value) {
 }
 
 class Controller {
-  constructor({ token, apiBase, expectedAttemptId, render, storage, fetchImpl, videoEnabled = false, now = Date.now, random = Math.random,
+  constructor({ document, token, apiBase, expectedAttemptId, render, storage, fetchImpl, videoEnabled = false, autoStart, now = Date.now, random = Math.random,
     setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id) }) {
-    Object.assign(this, { token, apiBase, expectedAttemptId, render, storage, fetchImpl, now, random, setTimer, clearTimer });
+    Object.assign(this, { document, token, apiBase, expectedAttemptId, render, storage, fetchImpl, autoStart, now, random, setTimer, clearTimer });
     this.videoEnabled = videoEnabled === true;
     this.clock = new ServerClock(now);
     this.model = { phase: 'loading', questions: [], index: 0, settings: {}, hasTimeLimit: false,
@@ -1651,7 +1664,11 @@ class Controller {
     listen(runtime, 'offline', () => { this.model.offline = true; this.notify(); }, this.life.signal);
     listen(runtime, 'online', () => {
       this.model.offline = false;
-      if (this.model.phase !== 'in_progress' || this.action) { this.notify(); return; }
+      if (this.model.phase !== 'in_progress' || this.action) {
+        this.notify();
+        void this.startIfIdle();
+        return;
+      }
       void this.command(async () => {
         if (this.saving) await this.saving;
         await this.refresh();
@@ -1734,7 +1751,10 @@ class Controller {
     this.timers.set(key, id);
   }
   cancel(key) { this.clearTimer(this.timers.get(key)); this.timers.delete(key); }
-  resetTimers() { for (const key of this.timers.keys()) this.cancel(key); }
+  resetTimers() {
+    this.cancelStart();
+    for (const key of this.timers.keys()) this.cancel(key);
+  }
   async run(work) {
     const channel = this.network;
     try { return await work(); }
@@ -1748,7 +1768,14 @@ class Controller {
     this.model.notice = '';
     this.notify();
     try { return await this.run(work); }
-    finally { if (this.action === owner) { this.action = null; this.model.busy = false; this.notify(); } }
+    finally {
+      if (this.action === owner) {
+        this.action = null;
+        this.model.busy = false;
+        this.notify();
+        await this.startIfIdle();
+      }
+    }
   }
 
   open() {
@@ -1788,7 +1815,7 @@ class Controller {
     this.model.startsAt = state.starts_at;
     if (state.phase === 'on_hold') return this.hold();
     if (state.phase === 'in_progress') await this.beginAttempt(state);
-    if (state.phase === 'waiting' && this.cameraReady) this.scheduleStart();
+    this.scheduleStart();
     this.notify();
   }
 
@@ -1875,7 +1902,7 @@ class Controller {
         }
       }
       if (this.tabMode && this.cameraReady) {
-        if (this.model.phase === 'waiting') this.scheduleStart();
+        this.scheduleStart();
         if (this.model.phase === 'in_progress') {
           if (!this.question && !this.model.done) await this.beginAttempt(this.state);
           else this.record();
@@ -1906,13 +1933,60 @@ class Controller {
       if (!automatic) this.cameraId = track && track.getSettings && track.getSettings().deviceId;
       presence.watch(stream);
       if (!this.cameraReady) return this.retryCamera();
-      if (this.model.phase === 'waiting') this.scheduleStart();
+      this.scheduleStart();
       if (this.model.phase === 'in_progress' && !this.question && !this.model.done) await this.beginAttempt(this.state);
     });
   }
 
   scheduleStart() {
-    this.at('start', Date.parse(this.model.startsAt) + this.random() * 3000, () => this.start());
+    if (this.model.phase !== 'waiting') {
+      this.cancelStart();
+      if (this.model.phase === 'ready' && this.autoStart === true && this.cameraReady) {
+        this.pendingStart = true;
+        return this.startIfIdle();
+      }
+      return;
+    }
+    if (!this.cameraReady && this.autoStart !== false) return this.cancelStart();
+    const start = Date.parse(this.model.startsAt);
+    if (this.scheduledStart === start) return;
+    this.cancelStart();
+    this.scheduledStart = start;
+    this.at('start', start, () => {
+      this.cancelStart();
+      if (this.autoStart !== undefined) {
+        this.model.phase = 'ready';
+        this.notify();
+      }
+      if (this.autoStart === false) return;
+      this.pendingStart = true;
+      return this.startIfIdle();
+    });
+    if (this.document && start > this.clock.now()) {
+      // Spread TLS handshakes before the common start time.
+      this.at('preconnect', start - 5000 - this.random() * 5000, () => {
+        if (this.model.phase === 'waiting' && this.cameraReady && this.clock.now() < start) {
+          this.startLink = this.api.preconnect(this.document);
+        }
+      });
+    }
+  }
+
+  cancelStart() {
+    this.cancel('start');
+    this.cancel('preconnect');
+    this.scheduledStart = undefined;
+    this.pendingStart = false;
+    if (this.startLink) this.startLink.remove();
+    this.startLink = null;
+  }
+
+  startIfIdle() {
+    // Claiming the session or granting camera access can still own the current command.
+    if (this.pendingStart && !this.action && !this.model.offline) {
+      this.pendingStart = false;
+      return this.start();
+    }
   }
 
   releaseTab() {
@@ -1944,7 +2018,7 @@ class Controller {
     this.cancel('camera');
     this.cameraRetryDelay = 1500;
     if (!this.cameraReady) { this.syncSources(); this.notify(); return; }
-    if (this.model.phase === 'waiting') this.scheduleStart();
+    if (this.model.phase === 'waiting' || this.model.phase === 'ready') this.scheduleStart();
     else if (this.model.phase === 'in_progress' && this.remaining() > 0) {
       // The first live frame may arrive after the permission dialog has closed.
       if (!this.question && !this.model.done && !this.action) void this.command(() => this.beginAttempt(this.state));
@@ -2091,7 +2165,9 @@ class Controller {
 
   start() {
     if (!this.session || !['ready', 'waiting'].includes(this.model.phase) || !this.cameraReady) return;
+    if (this.model.phase === 'waiting' && this.remaining() > 0) return;
     return this.command(async () => {
+      this.cancelStart();
       const channel = this.network, session = this.session;
       const includeCurrent = this.forward && this.model.settings.video_fixation === false && !this.tabMode;
       const result = await this.request('POST', '/start', undefined, { includeCurrent, beforeSend: () => {
@@ -2687,7 +2763,9 @@ class View {
     const connectionLost = m.settings.video_fixation && (m.offline || m.reconnecting);
     const showingQuestions = m.phase === 'in_progress' && !needsVideo && !connectionLost && (controller.question || m.done);
     const mode = controller.immediate ? 'Тренировка' : '';
-    const titles = { loading:'Открываем попытку', checking:'Проверяем состояние', waiting:'Ожидание начала', ready:'Можно начинать',
+    const automatic = controller.autoStart === true;
+    const titles = { loading:'Открываем попытку', checking:'Проверяем состояние', waiting:'Ожидание начала',
+      ready:automatic ? (m.notice || m.offline || m.reconnecting ? 'Начало попытки' : 'Начинаем попытку') : 'Можно начинать',
       conflict:'Попытка открыта в другом окне', on_hold:'Технические работы', invalid:'Вернитесь на площадку',
       in_progress:connectionLost ? 'Нет связи с сервером' : m.done ? 'Вопросы закончились' : 'Открываем вопросы',
       expired:'Время вышло', finished:controller.immediate ? 'Тренировка завершена' : 'Попытка завершена' };
@@ -2737,15 +2815,15 @@ class View {
             ? 'Для записи нужен браузер с поддержкой камеры и WebM. Откройте попытку в совместимом браузере.'
             : 'Для этой попытки обязательна видеозапись. Сервис загрузки видеозаписей пока недоступен.'));
         }
-        if (m.phase !== 'in_progress') body.append(this.button('Начать', 'start', null, true));
-        else if (m.hasTimeLimit) this.timer(body, 'Осталось');
+        if (m.phase === 'in_progress' && m.hasTimeLimit) this.timer(body, 'Осталось');
+        if (m.phase !== 'in_progress' && !automatic) body.append(this.button('Начать', 'start', null, true));
       } else if (m.phase === 'in_progress' && connectionLost) {
         body.append(this.element('p', 'Видеозапись продолжается. Вопросы вернутся после восстановления связи.'));
         if (m.hasTimeLimit) this.timer(body, 'Осталось');
       } else if (m.phase === 'ready') {
         body.append(this.element('p', 'Вопросов в попытке — ' + m.settings.question_count +
           (m.settings.time_limit_seconds ? '. Время на прохождение — ' + Math.ceil(m.settings.time_limit_seconds / 60) + ' мин.' : '.')));
-        body.append(this.button('Начать', 'start', () => controller.start(), m.busy || m.offline, 'primary'));
+        if (!automatic) body.append(this.button('Начать', 'start', () => controller.start(), m.busy || m.offline, 'primary'));
       }
       if (m.phase === 'on_hold') body.append(this.element('p', m.storageProblem ? 'Черновики находятся в памяти. Оставьте окно открытым.' : 'Ваши ответы сохранены. Здесь появится продолжение после восстановления сервиса.'));
       if (m.phase === 'expired') body.append(this.element('p', 'Ввод завершён. Ожидаем подтверждения сервера.'));
@@ -3191,8 +3269,9 @@ function mountFrame(host, show) {
 }
 
 const ExamWidget = Object.freeze({
-  mount(host, { token, apiBase = location.origin, expectedAttemptId, videoEnabled = false } = {}) {
+  mount(host, { token, apiBase = location.origin, expectedAttemptId, videoEnabled = false, autoStart } = {}) {
     if (!(host instanceof HTMLElement) || typeof token !== 'string' || !token) throw new TypeError('Для запуска нужны элемент и токен участника.');
+    if (autoStart !== undefined && typeof autoStart !== 'boolean') throw new TypeError('Параметр autoStart должен быть логическим значением');
     const previous = mounted.get(host);
     if (previous) previous.unmount();
     let view, controller, remove;
@@ -3211,7 +3290,8 @@ const ExamWidget = Object.freeze({
     try {
       let storage;
       try { storage = window.localStorage; } catch (error) { storage = null; }
-      controller = new Controller({ token, apiBase, expectedAttemptId, videoEnabled, storage, render: () => { if (view) view.draw(controller); } });
+      controller = new Controller({ document: host.ownerDocument, token, apiBase, expectedAttemptId, videoEnabled, autoStart, storage,
+        render: () => { if (view) view.draw(controller); } });
       token = null;
       const show = root => {
         if (view) view.destroy();

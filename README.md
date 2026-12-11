@@ -1,4 +1,4 @@
-# Exam Widget · 1.2.0-rc.3
+# Exam Widget · 1.2.0-rc.4
 
 Готовая браузерная сборка для пробной интеграции. Выберите один способ подключения.
 
@@ -21,12 +21,14 @@ const exam = await window.ExamWidget.mount(host, {
 // При удалении компонента вызовите exam.unmount().
 ```
 
+С версии 1.2.0-rc.4 в параметры `mount` можно передать `autoStart: true` для старта сразу после открытия окна и обязательных проверок или `autoStart: false` для старта по кнопке. Без флага виджет начинает автоматически при переходе из ожидания, а при входе в уже открытое окно показывает «Начать».
+
 Канал `preview` предназначен для тестирования. По умолчанию используется `stable`, который станет доступен после первого стабильного выпуска. В рамках одного профиля браузера и origin площадки повторный вход с тем же UUID попытки сохраняет выбранную версию, пока доступны данные сайта. При строгой CSP разрешите `https://cdn.jsdelivr.net` в `script-src`, а в `connect-src` добавьте `https://raw.githubusercontent.com`, `https://cdn.jsdelivr.net` и origin API.
 
 ## npm из GitHub
 
 ```sh
-npm install "git+https://github.com/bmipk/exam-widget-cdn.git#v1.2.0-rc.3"
+npm install "git+https://github.com/bmipk/exam-widget-cdn.git#v1.2.0-rc.4"
 ```
 
 В модуле своего приложения со сборщиком используйте `import { ExamWidget } from '@bmipk/exam-widget';`. Сохраните package-lock.json и используйте npm ci в CI. Пакет распространяется через GitHub.
@@ -36,7 +38,7 @@ npm install "git+https://github.com/bmipk/exam-widget-cdn.git#v1.2.0-rc.3"
 В модуле страницы используйте следующий импорт.
 
 ```js
-import { ExamWidget } from 'https://cdn.jsdelivr.net/gh/bmipk/exam-widget-cdn@v1.2.0-rc.3/v1.2.0-rc.3/widget.6b3df58b14bb74f2.js';
+import { ExamWidget } from 'https://cdn.jsdelivr.net/gh/bmipk/exam-widget-cdn@v1.2.0-rc.4/v1.2.0-rc.4/widget.787ddc7250ae317e.js';
 ```
 
 ## Запуск при прямом импорте без загрузчика

@@ -1,14 +1,14 @@
 {
   "name": "@bmipk/exam-widget",
-  "version": "1.2.0-rc.3",
+  "version": "1.2.0-rc.4",
   "private": true,
   "type": "module",
-  "main": "./v1.2.0-rc.3/widget.6b3df58b14bb74f2.js",
+  "main": "./v1.2.0-rc.4/widget.787ddc7250ae317e.js",
   "exports": {
-    ".": "./v1.2.0-rc.3/widget.6b3df58b14bb74f2.js"
+    ".": "./v1.2.0-rc.4/widget.787ddc7250ae317e.js"
   },
   "files": [
-    "v1.2.0-rc.3/"
+    "v1.2.0-rc.4/"
   ],
   "repository": {
     "type": "git",

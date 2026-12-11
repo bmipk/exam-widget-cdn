@@ -1,5 +1,5 @@
-import { ExamWidget } from './widget.6b3df58b14bb74f2.js';
-import { createApi } from './http.66940d89fbda12c9.js';
+import { ExamWidget } from './widget.787ddc7250ae317e.js';
+import { createApi } from './http.c723a44c57211dec.js';
 import { createLifetime, replaceChildren } from './platform.7164f9a79472b556.js';
 
 export async function launch() {

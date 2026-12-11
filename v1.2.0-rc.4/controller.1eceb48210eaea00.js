@@ -1,5 +1,5 @@
 import { AnswerJournal, ServerClock, questionPath, rejectedCommand } from './core.663ef46800fb05f1.js';
-import { ApiError, createApi } from './http.66940d89fbda12c9.js';
+import { ApiError, createApi } from './http.c723a44c57211dec.js';
 import { createVideoQueue } from './video-queue.d7e8f91c8307cacc.js';
 import { createVideoStore } from './video-store.3ee314a6d93ee853.js';
 import { createVideoRecorder } from './video.ed3db595abe48e39.js';
@@ -58,9 +58,9 @@ export function projectResult(policy, value) {
 }
 
 export class Controller {
-  constructor({ token, apiBase, expectedAttemptId, render, storage, fetchImpl, videoEnabled = false, now = Date.now, random = Math.random,
+  constructor({ document, token, apiBase, expectedAttemptId, render, storage, fetchImpl, videoEnabled = false, autoStart, now = Date.now, random = Math.random,
     setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = id => clearTimeout(id) }) {
-    Object.assign(this, { token, apiBase, expectedAttemptId, render, storage, fetchImpl, now, random, setTimer, clearTimer });
+    Object.assign(this, { document, token, apiBase, expectedAttemptId, render, storage, fetchImpl, autoStart, now, random, setTimer, clearTimer });
     this.videoEnabled = videoEnabled === true;
     this.clock = new ServerClock(now);
     this.model = { phase: 'loading', questions: [], index: 0, settings: {}, hasTimeLimit: false,
@@ -85,7 +85,11 @@ export class Controller {
     listen(runtime, 'offline', () => { this.model.offline = true; this.notify(); }, this.life.signal);
     listen(runtime, 'online', () => {
       this.model.offline = false;
-      if (this.model.phase !== 'in_progress' || this.action) { this.notify(); return; }
+      if (this.model.phase !== 'in_progress' || this.action) {
+        this.notify();
+        void this.startIfIdle();
+        return;
+      }
       void this.command(async () => {
         if (this.saving) await this.saving;
         await this.refresh();
@@ -168,7 +172,10 @@ export class Controller {
     this.timers.set(key, id);
   }
   cancel(key) { this.clearTimer(this.timers.get(key)); this.timers.delete(key); }
-  resetTimers() { for (const key of this.timers.keys()) this.cancel(key); }
+  resetTimers() {
+    this.cancelStart();
+    for (const key of this.timers.keys()) this.cancel(key);
+  }
   async run(work) {
     const channel = this.network;
     try { return await work(); }
@@ -182,7 +189,14 @@ export class Controller {
     this.model.notice = '';
     this.notify();
     try { return await this.run(work); }
-    finally { if (this.action === owner) { this.action = null; this.model.busy = false; this.notify(); } }
+    finally {
+      if (this.action === owner) {
+        this.action = null;
+        this.model.busy = false;
+        this.notify();
+        await this.startIfIdle();
+      }
+    }
   }
 
   open() {
@@ -222,7 +236,7 @@ export class Controller {
     this.model.startsAt = state.starts_at;
     if (state.phase === 'on_hold') return this.hold();
     if (state.phase === 'in_progress') await this.beginAttempt(state);
-    if (state.phase === 'waiting' && this.cameraReady) this.scheduleStart();
+    this.scheduleStart();
     this.notify();
   }
 
@@ -309,7 +323,7 @@ export class Controller {
         }
       }
       if (this.tabMode && this.cameraReady) {
-        if (this.model.phase === 'waiting') this.scheduleStart();
+        this.scheduleStart();
         if (this.model.phase === 'in_progress') {
           if (!this.question && !this.model.done) await this.beginAttempt(this.state);
           else this.record();
@@ -340,13 +354,60 @@ export class Controller {
       if (!automatic) this.cameraId = track && track.getSettings && track.getSettings().deviceId;
       presence.watch(stream);
       if (!this.cameraReady) return this.retryCamera();
-      if (this.model.phase === 'waiting') this.scheduleStart();
+      this.scheduleStart();
       if (this.model.phase === 'in_progress' && !this.question && !this.model.done) await this.beginAttempt(this.state);
     });
   }
 
   scheduleStart() {
-    this.at('start', Date.parse(this.model.startsAt) + this.random() * 3000, () => this.start());
+    if (this.model.phase !== 'waiting') {
+      this.cancelStart();
+      if (this.model.phase === 'ready' && this.autoStart === true && this.cameraReady) {
+        this.pendingStart = true;
+        return this.startIfIdle();
+      }
+      return;
+    }
+    if (!this.cameraReady && this.autoStart !== false) return this.cancelStart();
+    const start = Date.parse(this.model.startsAt);
+    if (this.scheduledStart === start) return;
+    this.cancelStart();
+    this.scheduledStart = start;
+    this.at('start', start, () => {
+      this.cancelStart();
+      if (this.autoStart !== undefined) {
+        this.model.phase = 'ready';
+        this.notify();
+      }
+      if (this.autoStart === false) return;
+      this.pendingStart = true;
+      return this.startIfIdle();
+    });
+    if (this.document && start > this.clock.now()) {
+      // Spread TLS handshakes before the common start time.
+      this.at('preconnect', start - 5000 - this.random() * 5000, () => {
+        if (this.model.phase === 'waiting' && this.cameraReady && this.clock.now() < start) {
+          this.startLink = this.api.preconnect(this.document);
+        }
+      });
+    }
+  }
+
+  cancelStart() {
+    this.cancel('start');
+    this.cancel('preconnect');
+    this.scheduledStart = undefined;
+    this.pendingStart = false;
+    if (this.startLink) this.startLink.remove();
+    this.startLink = null;
+  }
+
+  startIfIdle() {
+    // Claiming the session or granting camera access can still own the current command.
+    if (this.pendingStart && !this.action && !this.model.offline) {
+      this.pendingStart = false;
+      return this.start();
+    }
   }
 
   releaseTab() {
@@ -378,7 +439,7 @@ export class Controller {
     this.cancel('camera');
     this.cameraRetryDelay = 1500;
     if (!this.cameraReady) { this.syncSources(); this.notify(); return; }
-    if (this.model.phase === 'waiting') this.scheduleStart();
+    if (this.model.phase === 'waiting' || this.model.phase === 'ready') this.scheduleStart();
     else if (this.model.phase === 'in_progress' && this.remaining() > 0) {
       // The first live frame may arrive after the permission dialog has closed.
       if (!this.question && !this.model.done && !this.action) void this.command(() => this.beginAttempt(this.state));
@@ -525,7 +586,9 @@ export class Controller {
 
   start() {
     if (!this.session || !['ready', 'waiting'].includes(this.model.phase) || !this.cameraReady) return;
+    if (this.model.phase === 'waiting' && this.remaining() > 0) return;
     return this.command(async () => {
+      this.cancelStart();
       const channel = this.network, session = this.session;
       const includeCurrent = this.forward && this.model.settings.video_fixation === false && !this.tabMode;
       const result = await this.request('POST', '/start', undefined, { includeCurrent, beforeSend: () => {

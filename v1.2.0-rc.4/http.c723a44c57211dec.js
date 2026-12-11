@@ -157,6 +157,19 @@ export function createApi({baseUrl, token, signal, onTime, onRetry, fetchImpl,
 
   return {
     request,
+    preconnect(doc) {
+      if (!doc || origin.protocol !== 'https:') return
+      try {
+        const link = doc.createElement('link')
+        link.rel = 'preconnect'
+        link.crossOrigin = 'anonymous'
+        link.href = origin.origin
+        doc.head.appendChild(link)
+        return link
+      } catch (_) {
+        // A host can restrict DOM changes. Normal fetch still owns the start.
+      }
+    },
     setToken(value) { if (token !== value) credentialsVersion++; token = value },
     setSession(value) { if (session !== value) credentialsVersion++; session = value }
   }

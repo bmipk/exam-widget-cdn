@@ -99,7 +99,9 @@ export class View {
     const connectionLost = m.settings.video_fixation && (m.offline || m.reconnecting);
     const showingQuestions = m.phase === 'in_progress' && !needsVideo && !connectionLost && (controller.question || m.done);
     const mode = controller.immediate ? 'Тренировка' : '';
-    const titles = { loading:'Открываем попытку', checking:'Проверяем состояние', waiting:'Ожидание начала', ready:'Можно начинать',
+    const automatic = controller.autoStart === true;
+    const titles = { loading:'Открываем попытку', checking:'Проверяем состояние', waiting:'Ожидание начала',
+      ready:automatic ? (m.notice || m.offline || m.reconnecting ? 'Начало попытки' : 'Начинаем попытку') : 'Можно начинать',
       conflict:'Попытка открыта в другом окне', on_hold:'Технические работы', invalid:'Вернитесь на площадку',
       in_progress:connectionLost ? 'Нет связи с сервером' : m.done ? 'Вопросы закончились' : 'Открываем вопросы',
       expired:'Время вышло', finished:controller.immediate ? 'Тренировка завершена' : 'Попытка завершена' };
@@ -149,15 +151,15 @@ export class View {
             ? 'Для записи нужен браузер с поддержкой камеры и WebM. Откройте попытку в совместимом браузере.'
             : 'Для этой попытки обязательна видеозапись. Сервис загрузки видеозаписей пока недоступен.'));
         }
-        if (m.phase !== 'in_progress') body.append(this.button('Начать', 'start', null, true));
-        else if (m.hasTimeLimit) this.timer(body, 'Осталось');
+        if (m.phase === 'in_progress' && m.hasTimeLimit) this.timer(body, 'Осталось');
+        if (m.phase !== 'in_progress' && !automatic) body.append(this.button('Начать', 'start', null, true));
       } else if (m.phase === 'in_progress' && connectionLost) {
         body.append(this.element('p', 'Видеозапись продолжается. Вопросы вернутся после восстановления связи.'));
         if (m.hasTimeLimit) this.timer(body, 'Осталось');
       } else if (m.phase === 'ready') {
         body.append(this.element('p', 'Вопросов в попытке — ' + m.settings.question_count +
           (m.settings.time_limit_seconds ? '. Время на прохождение — ' + Math.ceil(m.settings.time_limit_seconds / 60) + ' мин.' : '.')));
-        body.append(this.button('Начать', 'start', () => controller.start(), m.busy || m.offline, 'primary'));
+        if (!automatic) body.append(this.button('Начать', 'start', () => controller.start(), m.busy || m.offline, 'primary'));
       }
       if (m.phase === 'on_hold') body.append(this.element('p', m.storageProblem ? 'Черновики находятся в памяти. Оставьте окно открытым.' : 'Ваши ответы сохранены. Здесь появится продолжение после восстановления сервиса.'));
       if (m.phase === 'expired') body.append(this.element('p', 'Ввод завершён. Ожидаем подтверждения сервера.'));
